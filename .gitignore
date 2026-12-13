@@ -1,0 +1,39 @@
+# macOS and local editors
+.DS_Store
+._*
+.idea/
+.vscode/
+*.swp
+*~
+
+# SwiftPM and Xcode
+.build/
+.swiftpm/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcresult/
+*.xcarchive/
+*.dSYM/
+
+# Local packages, diagnostics and signing material
+/output/
+*.app/
+*.zip
+*.dmg
+*.pkg
+*.log
+*.profraw
+*.profdata
+.env
+.env.*
+!.env.example
+*.p12
+*.p8
+*.key
+*.mobileprovision
+*.provisionprofile
+
+# Keep the local white paper and its exports out of Git.
+*技术白皮书*

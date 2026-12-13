@@ -1,0 +1,13 @@
+{
+  "fill": { "automatic-gradient": "extended-srgb:0.02000,0.43000,0.82000,1.00000" },
+  "groups": [
+    {
+      "layers": [
+        { "image-name": "Meters.svg", "name": "Meters" }
+      ],
+      "shadow": { "kind": "neutral", "opacity": 0.5 },
+      "translucency": { "enabled": true, "value": 0.65 }
+    }
+  ],
+  "supported-platforms": { "squares": ["macOS"] }
+}
