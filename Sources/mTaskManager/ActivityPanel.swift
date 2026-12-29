@@ -1,7 +1,22 @@
 import AppKit
+import ServiceManagement
 import TaskCore
 
 private final class PanelView: NSVisualEffectView {
+    // AppKit uses this mask for both the behind-window material and the window shadow.
+    static let materialMask: NSImage = {
+        let radius: CGFloat = 22
+        let side = 2 * radius + 1
+        let mask = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        mask.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        mask.resizingMode = .stretch
+        return mask
+    }()
+
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
 
@@ -14,6 +29,7 @@ private final class PanelView: NSVisualEffectView {
 final class ActivityPanelController: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
     static let size = NSSize(width: 436, height: 512)
     private let model: ActivityModel
+    private let loginItem: any LoginItemService
     private let dismiss: () -> Void
     private let heading = NSTextField(labelWithString: "应用活动")
     private let count = NSTextField(labelWithString: "")
@@ -32,8 +48,9 @@ final class ActivityPanelController: NSViewController, NSTableViewDataSource, NS
     private var peakCPU = 0.0
     private var peakMemory: UInt64 = 0
 
-    init(model: ActivityModel, dismiss: @escaping () -> Void) {
+    init(model: ActivityModel, loginItem: any LoginItemService = SMAppService.mainApp, dismiss: @escaping () -> Void) {
         self.model = model
+        self.loginItem = loginItem
         self.dismiss = dismiss
         super.init(nibName: nil, bundle: nil)
         preferredContentSize = Self.size
@@ -47,10 +64,7 @@ final class ActivityPanelController: NSViewController, NSTableViewDataSource, NS
         panel.material = .popover
         panel.blendingMode = .behindWindow
         panel.state = .active
-        panel.wantsLayer = true
-        panel.layer?.cornerRadius = 22
-        panel.layer?.cornerCurve = .continuous
-        panel.layer?.masksToBounds = true
+        panel.maskImage = PanelView.materialMask
         view = panel
         buildHeader()
         buildTable()
@@ -336,6 +350,11 @@ final class ActivityPanelController: NSViewController, NSTableViewDataSource, NS
     }
 
     @objc private func options(_ sender: NSButton) {
+        let point = NSPoint(x: 0, y: sender.isFlipped ? sender.bounds.maxY : 0)
+        makeOptionsMenu().popUp(positioning: nil, at: point, in: sender)
+    }
+
+    func makeOptionsMenu() -> NSMenu {
         let menu = NSMenu()
         let interval = NSMenu()
         menu.addItem(withTitle: "刷新间隔", action: nil, keyEquivalent: "").submenu = interval
@@ -345,10 +364,47 @@ final class ActivityPanelController: NSViewController, NSTableViewDataSource, NS
             item.tag = seconds
             item.state = seconds == model.interval ? .on : .off
         }
+        let login = menu.addItem(withTitle: "登录时启动", action: #selector(toggleLoginItem(_:)), keyEquivalent: "")
+        login.target = self
+        switch loginItem.status {
+        case .enabled:
+            login.state = .on
+        case .notRegistered, .notFound:
+            login.state = .off
+        case .requiresApproval:
+            login.state = .mixed
+            login.title = "登录时启动（待批准）"
+            login.toolTip = "点击取消登录时启动"
+            menu.addItem(withTitle: "打开登录项设置…", action: #selector(openLoginSettings), keyEquivalent: "").target = self
+        @unknown default:
+            login.title = "打开登录项设置…"
+            login.action = #selector(openLoginSettings)
+        }
         menu.addItem(.separator())
         menu.addItem(withTitle: "关于 mTaskManager", action: #selector(about), keyEquivalent: "").target = self
         menu.addItem(withTitle: "退出 mTaskManager", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.isFlipped ? sender.bounds.maxY : 0), in: sender)
+        return menu
+    }
+
+    @objc private func toggleLoginItem(_ item: NSMenuItem) {
+        let enable = item.state == .off
+        let action = enable ? "开启" : "关闭"
+        do {
+            switch try loginItem.setLoginItemEnabled(enable) {
+            case .enabled where enable, .notRegistered where !enable:
+                model.message("已\(action)登录时启动")
+            case .requiresApproval:
+                model.message("请从更多菜单打开登录项设置并允许 mTaskManager")
+            default:
+                model.message("未能确认登录项状态，请检查系统设置")
+            }
+        } catch {
+            model.message("无法\(action)登录时启动：\(error.localizedDescription)")
+        }
+    }
+
+    @objc private func openLoginSettings() {
+        SMAppService.openSystemSettingsLoginItems()
     }
 
     @objc private func changeInterval(_ item: NSMenuItem) {

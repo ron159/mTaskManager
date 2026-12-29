@@ -8,6 +8,7 @@ let package = Package(
         .target(name: "ProcMetrics"),
         .target(name: "TaskCore", dependencies: ["ProcMetrics"]),
         .executableTarget(name: "mTaskManager", dependencies: ["TaskCore"]),
-        .testTarget(name: "TaskCoreTests", dependencies: ["TaskCore"])
+        .testTarget(name: "TaskCoreTests", dependencies: ["TaskCore"]),
+        .testTarget(name: "mTaskManagerTests", dependencies: ["mTaskManager"])
     ]
 )

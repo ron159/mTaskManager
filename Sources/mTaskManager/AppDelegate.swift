@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 @main
 @MainActor
@@ -7,6 +8,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let panel = ActivityPopover()
 
     static func main() {
+        if CommandLine.arguments.dropFirst().first == "--login-item" {
+            exit(SMAppService.mainApp.runLoginItemCommand(Array(CommandLine.arguments.dropFirst(2))))
+        }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.setActivationPolicy(.accessory)
@@ -29,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         guard let button = statusItem.button else { return }
-        button.image = NSImage(systemSymbolName: "chart.bar.fill", accessibilityDescription: "mTaskManager")
+        button.image = makeStatusIcon()
         button.toolTip = "mTaskManager · 应用活动"
         #if compiler(>=6.4)
         if #available(macOS 27, *) {

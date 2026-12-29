@@ -30,6 +30,23 @@ private extension NSView {
 }
 
 @MainActor
+private func checkPanelCorners(_ content: NSView) throws {
+    guard let panel = content as? NSVisualEffectView, panel.window?.isOpaque == false,
+          let mask = panel.maskImage, let image = mask.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+        throw Failure("Missing rounded material mask on transparent panel")
+    }
+    let pixels = NSBitmapImageRep(cgImage: image)
+    for x in [0, image.width / 2, image.width - 1] {
+        for y in [0, image.height / 2, image.height - 1] {
+            let corner = x != image.width / 2 && y != image.height / 2
+            guard pixels.colorAt(x: x, y: y)?.alphaComponent == (corner ? 0 : 1) else {
+                throw Failure("Unexpected panel mask opacity at (\(x), \(y))")
+            }
+        }
+    }
+}
+
+@MainActor
 private func checkRows(_ table: NSTableView, _ rows: [Activity]) throws {
     if rows.isEmpty && table.numberOfRows == 0 { return }
     let range = table.rows(in: table.visibleRect)
@@ -61,6 +78,7 @@ func checkInteraction(in content: NSView?, model: ActivityModel) async throws {
           let search = content.find(NSButton.self, where: { $0.accessibilityLabel() == "搜索应用" }) else {
         throw Failure("Missing panel controls")
     }
+    try checkPanelCorners(content)
     try checkRows(table, model.rows)
     let last = table.numberOfRows - 1
     for index in [last, 0] {
